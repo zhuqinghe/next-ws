@@ -13,6 +13,22 @@
   <a href='https://discord.gg/B2rEQ9g2vf'><img src='https://discordapp.com/api/guilds/829836158007115806/widget.png?style=shield' alt='discord shield'/></a>
 </div>
 
+## 本 fork：仓库根目录使用 npm
+
+在仓库根目录执行，要求 Node.js 22.12+、npm 10+：
+
+```bash
+npm install
+npm run build
+npm start
+```
+
+部署配置的根目录留空（仓库根目录），安装命令填写 `npm install`，构建命令填写 `npm run build`。根构建先编译本地插件，再 patch Next.js，最后构建 `examples/custom-server`；应用输出位于 `examples/custom-server/.next`。`npm start` 从根目录启动同一个示例，`npm run build:library` 仅构建插件。
+
+安装会自动编译插件并执行 patch，不依赖 pnpm，也不自动安装 Git hooks。npm workspace 仅包含 custom-server；其他原始示例保留为上游参考。`.npmrc` 使用公共 npm registry，并明确包含构建需要的 devDependencies，避免平台设置 `NODE_ENV=production` 后漏装构建工具。
+
+构建后执行 `npm run test:smoke` 可验证本地 HTTP 页面、WS 回显和关闭握手。服务仍需支持常驻 Node.js 进程及 WebSocket Upgrade 的运行环境，`server.ts` 不是普通函数处理器；本改造不代表 ESA Pages、边缘函数或其他 serverless 平台的运行兼容性。
+
 ## 🤔 About
 
 `next-ws` is a simple package that adds WebSocket support to your Next.js app directory. With `next-ws`, you no longer need to create a separate WebSocket server to handle WebSocket connections. Instead, you can handle WebSocket connections directly in your Next.js API routes.
