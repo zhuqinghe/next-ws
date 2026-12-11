@@ -15,7 +15,7 @@
 
 ## 本 fork：仓库根目录使用 npm
 
-在仓库根目录执行，要求 Node.js 22.12+、npm 10+：
+在仓库根目录执行，要求 Node.js 22.16+、npm 10+：
 
 ```bash
 npm install
@@ -25,9 +25,9 @@ npm start
 
 部署配置的根目录留空（仓库根目录），安装命令填写 `npm install`，构建命令填写 `npm run build`。根构建先编译本地插件，再 patch Next.js，最后构建 `examples/custom-server`；应用输出位于 `examples/custom-server/.next`。`npm start` 从根目录启动同一个示例，`npm run build:library` 仅构建插件。
 
-安装会自动编译插件并执行 patch，不依赖 pnpm，也不自动安装 Git hooks。npm workspace 仅包含 custom-server；其他原始示例保留为上游参考。`.npmrc` 使用公共 npm registry，并明确包含构建需要的 devDependencies，避免平台设置 `NODE_ENV=production` 后漏装构建工具。
+安装会自动编译插件并执行 patch，不依赖 pnpm，也不自动安装 Git hooks。为兼容 Node.js 22.16.0，固定 `tsdown@0.21.0` 与 `typescript@5.9.3`，并显式使用该版本自带的 `unrun` 加载构建配置，不依赖 Node 原生 TypeScript 支持。npm workspace 仅包含 custom-server；其他原始示例保留为上游参考。`.npmrc` 使用公共 npm registry，并明确包含构建需要的 devDependencies，避免平台设置 `NODE_ENV=production` 后漏装构建工具。
 
-构建后执行 `npm run test:smoke` 可验证本地 HTTP 页面、WS 回显和关闭握手。服务仍需支持常驻 Node.js 进程及 WebSocket Upgrade 的运行环境，`server.ts` 不是普通函数处理器；本改造不代表 ESA Pages、边缘函数或其他 serverless 平台的运行兼容性。
+构建后执行 `npm run test:smoke` 可检查锁定依赖的 Node.js 22.16.0 要求，并验证本地 HTTP 页面、WS 回显和关闭握手。使用 `EXPECTED_NODE_VERSION=22.16.0 npm run test:smoke` 会额外断言测试实际使用该版本，不把新版 Node 的通过结果当作兼容验证。服务仍需支持常驻 Node.js 进程及 WebSocket Upgrade 的运行环境，`server.ts` 不是普通函数处理器；本改造不代表 ESA Pages、边缘函数或其他 serverless 平台的运行兼容性。
 
 ## 🤔 About
 
