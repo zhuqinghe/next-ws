@@ -1,5 +1,7 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { createServer } from 'node:http';
+import { dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 const dev = process.argv.includes('--dev');
 if (!process.env.NODE_ENV) Reflect.set(process.env, 'NODE_ENV', dev ? 'development' : 'production');
@@ -19,13 +21,15 @@ const wsServer = new WebSocketServer({ noServer: true });
 setHttpServer(httpServer);
 setWebSocketServer(wsServer);
 
-const app = next({ dev, hostname, port });
+// 固定应用目录，使 PCG 从 fc/start.mjs 导入时仍能找到构建后的 .next。
+const appDir = dirname(fileURLToPath(import.meta.url));
+const app = next({ dev, hostname, port, dir: appDir });
 const handle = app.getRequestHandler();
 await app.prepare();
 
 httpServer.on('request', (req, res) => {
   // Anything not handled here falls through to Next.js
-  if (req.url === '/healthz') {
+  if (req.url === '/healthz' || req.url === '/__health') {
     res.setHeader('Content-Type', 'application/json');
     return res.end(JSON.stringify({ ok: true, sockets: wsServer.clients.size }));
   }
