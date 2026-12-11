@@ -46,7 +46,7 @@
     "provenance": true
   },
   "scripts": {
-    "build": "npm run build:library && npm run patch:next && npm run build --workspace @examples/custom-server",
+    "build": "npm run build --workspace @examples/custom-server",
     "build:library": "tsdown --config-loader unrun",
     "patch:next": "node dist/cli.cjs patch",
     "start": "npm run start --workspace @examples/custom-server",
@@ -69,6 +69,7 @@
     "release:version": "changeset version",
     "test": "vitest run",
     "test:smoke": "node --test tests/npm-smoke.test.mjs",
+    "test:pcg": "node --test tests/pcg-build.test.mjs",
     "test:integration": "vitest run --project integration",
     "test:unit": "vitest run --project unit --project patches"
   },
