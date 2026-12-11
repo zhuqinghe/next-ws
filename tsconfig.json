@@ -1,6 +1,6 @@
 {
   "extends": "./tsconfig.base.json",
-  "exclude": ["node_modules", "dist", "examples", "tests/integration/fixtures", ".coverage"],
+  "exclude": ["node_modules", "dist", "examples", "tests/integration/fixtures", ".coverage", ".validation"],
   "compilerOptions": {
     "paths": {
       "~/*": ["./src/*"]
