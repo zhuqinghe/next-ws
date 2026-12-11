@@ -1,6 +1,8 @@
 {
   "name": "next-ws",
   "version": "3.0.0",
+  "private": true,
+  "workspaces": ["examples/custom-server"],
   "description": "Add support for WebSockets in the Next.js app directory",
   "keywords": [
     "client",
@@ -44,24 +46,29 @@
     "provenance": true
   },
   "scripts": {
-    "build": "tsdown",
+    "build": "npm run build:library && npm run patch:next && npm run build --workspace @examples/custom-server",
+    "build:library": "tsdown",
+    "patch:next": "node dist/cli.cjs patch",
+    "start": "npm run start --workspace @examples/custom-server",
     "change": "changeset",
-    "check": "pnpm run check:types && pnpm run check:lint && pnpm run check:format && pnpm run check:deps",
+    "check": "npm run check:types && npm run check:lint && npm run check:format && npm run check:deps",
     "check:deps": "knip",
     "check:format": "oxfmt --check",
     "check:lint": "oxlint --deny-warnings",
     "check:types": "tsc --noEmit",
     "coverage": "vitest run --project unit --project patches --coverage",
-    "dev": "tsdown --watch",
-    "fix": "pnpm run fix:lint && pnpm run fix:format",
+    "dev": "npm run build:library && npm run patch:next && npm run dev --workspace @examples/custom-server",
+    "dev:library": "tsdown --watch",
+    "fix": "npm run fix:lint && npm run fix:format",
     "fix:format": "oxfmt",
     "fix:lint": "oxlint --fix --deny-warnings",
-    "prepare": "lefthook install && tsdown",
-    "release:publish": "pnpm build && changeset publish",
-    "release:snapshot:publish": "pnpm build && changeset publish --tag beta --no-git-tag",
+    "prepare": "npm run build:library && npm run patch:next",
+    "release:publish": "npm run build:library && changeset publish",
+    "release:snapshot:publish": "npm run build:library && changeset publish --tag beta --no-git-tag",
     "release:snapshot:version": "changeset version --snapshot beta",
     "release:version": "changeset version",
     "test": "vitest run",
+    "test:smoke": "node --test tests/npm-smoke.test.mjs",
     "test:integration": "vitest run --project integration",
     "test:unit": "vitest run --project unit --project patches"
   },
@@ -79,7 +86,7 @@
     "knip": "^6.45.1",
     "lefthook": "^2.2.2",
     "magic-string": "^1.4.5",
-    "next": "catalog:",
+    "next": "16.4.6",
     "oxfmt": "^0.78.0",
     "oxlint": "^1.93.0",
     "semver": "^7.8.6",
@@ -94,7 +101,8 @@
     "ws": ">=8.0.0"
   },
   "engines": {
-    "node": ">=20.9.0"
+    "node": ">=22.12.0",
+    "npm": ">=10"
   },
-  "packageManager": "pnpm@12.21.0"
+  "packageManager": "npm@10.9.4"
 }
