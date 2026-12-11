@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
+import { readFile } from 'node:fs/promises';
 import { createServer } from 'node:net';
 import { fileURLToPath } from 'node:url';
 import { setTimeout as delay } from 'node:timers/promises';
 import test from 'node:test';
+import semver from 'semver';
 import { WebSocket } from 'ws';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
@@ -55,7 +57,25 @@ async function stopServer(child) {
   }
 }
 
+test('锁定依赖支持 Node.js 22.16.0', async () => {
+  const lock = JSON.parse(await readFile(new URL('../package-lock.json', import.meta.url), 'utf8'));
+  // 锁文件包含其他平台的可选二进制，只检查 Linux x64 和当前测试平台会安装的依赖。
+  const targets = [{ os: 'linux', cpu: 'x64' }, { os: process.platform, cpu: process.arch }];
+  const matches = (values, value) => !values || (
+    !values.includes(`!${value}`) && (!values.some((item) => !item.startsWith('!')) || values.includes(value))
+  );
+  const incompatible = Object.entries(lock.packages)
+    .filter(([, pkg]) => !pkg.optional || targets.some((target) => matches(pkg.os, target.os) && matches(pkg.cpu, target.cpu)))
+    .filter(([, pkg]) => pkg.engines?.node && !semver.satisfies('22.16.0', pkg.engines.node))
+    .map(([path, pkg]) => `${path || '<root>'}@${pkg.version}: ${pkg.engines.node}`);
+  assert.deepEqual(incompatible, [], '不能仅降低根 engines 声明而保留不兼容依赖');
+});
+
 test('根目录 npm start 提供真实 HTTP 和标准 WebSocket', { timeout: 45_000 }, async (t) => {
+  if (process.env.EXPECTED_NODE_VERSION) {
+    assert.equal(process.versions.node, process.env.EXPECTED_NODE_VERSION, '必须使用指定 Node 运行真实服务测试');
+  }
+  t.diagnostic(`实际测试运行时：Node.js ${process.version}`);
   const port = await freePort();
   const npm = process.env.npm_execpath;
   const child = spawn(npm ? process.execPath : 'npm', npm ? [npm, 'run', 'start'] : ['run', 'start'], {
