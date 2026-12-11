@@ -47,7 +47,7 @@
   },
   "scripts": {
     "build": "npm run build:library && npm run patch:next && npm run build --workspace @examples/custom-server",
-    "build:library": "tsdown",
+    "build:library": "tsdown --config-loader unrun",
     "patch:next": "node dist/cli.cjs patch",
     "start": "npm run start --workspace @examples/custom-server",
     "change": "changeset",
@@ -58,7 +58,7 @@
     "check:types": "tsc --noEmit",
     "coverage": "vitest run --project unit --project patches --coverage",
     "dev": "npm run build:library && npm run patch:next && npm run dev --workspace @examples/custom-server",
-    "dev:library": "tsdown --watch",
+    "dev:library": "tsdown --config-loader unrun --watch",
     "fix": "npm run fix:lint && npm run fix:format",
     "fix:format": "oxfmt",
     "fix:lint": "oxlint --fix --deny-warnings",
@@ -91,8 +91,8 @@
     "oxlint": "^1.93.0",
     "semver": "^7.8.6",
     "tar": "^7.5.23",
-    "tsdown": "^0.23.7",
-    "typescript": "^7.0.2",
+    "tsdown": "0.21.0",
+    "typescript": "5.9.3",
     "vitest": "^5.1.0",
     "ws": "^8.23.0"
   },
@@ -101,8 +101,8 @@
     "ws": ">=8.0.0"
   },
   "engines": {
-    "node": ">=22.12.0",
+    "node": ">=22.16.0",
     "npm": ">=10"
   },
-  "packageManager": "npm@10.9.4"
+  "packageManager": "npm@10.9.2"
 }
