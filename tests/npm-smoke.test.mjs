@@ -35,7 +35,7 @@ async function waitReady(url, child, output) {
     }
     await delay(100);
   }
-  assert.fail(`npm start 未就绪：${output()}`);
+  assert.fail(`测试服务未就绪：${output()}`);
 }
 
 // stopServer 只终止本测试创建的独立进程组，并等待其退出。
@@ -71,15 +71,18 @@ test('锁定依赖支持 Node.js 22.16.0', async () => {
   assert.deepEqual(incompatible, [], '不能仅降低根 engines 声明而保留不兼容依赖');
 });
 
-test('根目录 npm start 提供真实 HTTP 和标准 WebSocket', { timeout: 45_000 }, async (t) => {
+test('所选入口提供真实 HTTP 和标准 WebSocket', { timeout: 45_000 }, async (t) => {
   if (process.env.EXPECTED_NODE_VERSION) {
     assert.equal(process.versions.node, process.env.EXPECTED_NODE_VERSION, '必须使用指定 Node 运行真实服务测试');
   }
   t.diagnostic(`实际测试运行时：Node.js ${process.version}`);
   const port = await freePort();
   const npm = process.env.npm_execpath;
-  const child = spawn(npm ? process.execPath : 'npm', npm ? [npm, 'run', 'start'] : ['run', 'start'], {
-    cwd: root,
+  const entry = process.env.PCG_SMOKE_ENTRY;
+  const command = entry || npm ? process.execPath : 'npm';
+  const args = entry ? [entry] : npm ? [npm, 'run', 'start'] : ['run', 'start'];
+  const child = spawn(command, args, {
+    cwd: process.env.SMOKE_START_DIR || root,
     detached: true,
     stdio: ['ignore', 'pipe', 'pipe'],
     env: { ...process.env, HOSTNAME: '127.0.0.1', PORT: String(port), NEXT_TELEMETRY_DISABLED: '1' },
@@ -94,7 +97,12 @@ test('根目录 npm start 提供真实 HTTP 和标准 WebSocket', { timeout: 45_
 
   const page = await fetch(url, { signal: AbortSignal.timeout(5000) });
   assert.equal(page.status, 200);
-  assert.match(await page.text(), /Custom server/);
+  const html = await page.text();
+  assert.match(html, /Custom server/);
+  const assetPath = html.match(/(?:src|href)="([^" ]*\/_next\/static\/[^" ]+)"/)?.[1];
+  assert.ok(assetPath, '页面必须包含静态资源');
+  const asset = await fetch(new URL(assetPath.replaceAll('&amp;', '&'), url), { signal: AbortSignal.timeout(5000) });
+  assert.equal(asset.status, 200, '部署产物必须能够提供静态资源');
   const plain = await fetch(`${url}/api/ping`, { signal: AbortSignal.timeout(5000) });
   assert.equal(plain.status, 426);
   assert.equal(plain.headers.get('upgrade'), 'websocket');
@@ -107,6 +115,13 @@ test('根目录 npm start 提供真实 HTTP 和标准 WebSocket', { timeout: 45_
   const reply = JSON.parse(data.toString());
   assert.equal(reply.ping, 'npm-smoke');
   assert.equal(typeof reply.serverTime, 'number');
+  // 验证同一条连接可重复交互，并检查协议级 ping/pong。
+  const second = once(socket, 'message', { signal: AbortSignal.timeout(5000) });
+  socket.send('second-message');
+  assert.equal(JSON.parse((await second)[0].toString()).ping, 'second-message');
+  const pong = once(socket, 'pong', { signal: AbortSignal.timeout(5000) });
+  socket.ping('heartbeat');
+  assert.equal((await pong)[0].toString(), 'heartbeat');
   const health = await fetch(`${url}/healthz`, { signal: AbortSignal.timeout(5000) });
   assert.equal((await health.json()).sockets, 1);
   const closed = once(socket, 'close', { signal: AbortSignal.timeout(5000) });
