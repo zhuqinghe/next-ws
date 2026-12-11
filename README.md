@@ -13,7 +13,7 @@
   <a href='https://discord.gg/B2rEQ9g2vf'><img src='https://discordapp.com/api/guilds/829836158007115806/widget.png?style=shield' alt='discord shield'/></a>
 </div>
 
-## 本 fork：仓库根目录使用 npm
+## 本 fork：npm 与 ESA PCG 构建
 
 在仓库根目录执行，要求 Node.js 22.16+、npm 10+：
 
@@ -23,11 +23,23 @@ npm run build
 npm start
 ```
 
-部署配置的根目录留空（仓库根目录），安装命令填写 `npm install`，构建命令填写 `npm run build`。根构建先编译本地插件，再 patch Next.js，最后构建 `examples/custom-server`；应用输出位于 `examples/custom-server/.next`。`npm start` 从根目录启动同一个示例，`npm run build:library` 仅构建插件。
+上面的命令用于本地常驻 Node 服务。根构建转发到 `examples/custom-server`，由该应用的 `prebuild` 先编译本地插件，再 patch 应用实际加载的 Next.js，最后用 Webpack 构建；应用输出位于 `examples/custom-server/.next`。`npm start` 从根目录启动同一个示例，`npm run build:library` 仅构建插件。
+
+ESA 自动 PCG 构建的配置为：框架预设 `-`，根目录 `examples/custom-server`，安装命令 `npm install`，构建命令 `npm run build`。不要留空根目录：聚合仓库根不是 Next.js 应用。平台须保留完整仓库，应用仍通过 `file:../..` 使用根目录插件，不能只上传该子目录。
+
+应用的 `next.config.mjs` 声明 standalone 产物及本地插件追踪范围。使用 Webpack 是为了避开 Turbopack 在 standalone 追踪中遇到本地 self-link 的循环错误。没有将应用迁到根目录，也没有更换插件源码。
 
 安装会自动编译插件并执行 patch，不依赖 pnpm，也不自动安装 Git hooks。为兼容 Node.js 22.16.0，固定 `tsdown@0.21.0` 与 `typescript@5.9.3`，并显式使用该版本自带的 `unrun` 加载构建配置，不依赖 Node 原生 TypeScript 支持。npm workspace 仅包含 custom-server；其他原始示例保留为上游参考。`.npmrc` 使用公共 npm registry，并明确包含构建需要的 devDependencies，避免平台设置 `NODE_ENV=production` 后漏装构建工具。
 
-构建后执行 `npm run test:smoke` 可检查锁定依赖的 Node.js 22.16.0 要求，并验证本地 HTTP 页面、WS 回显和关闭握手。使用 `EXPECTED_NODE_VERSION=22.16.0 npm run test:smoke` 会额外断言测试实际使用该版本，不把新版 Node 的通过结果当作兼容验证。服务仍需支持常驻 Node.js 进程及 WebSocket Upgrade 的运行环境，`server.ts` 不是普通函数处理器；本改造不代表 ESA Pages、边缘函数或其他 serverless 平台的运行兼容性。
+构建后执行 `npm run test:smoke` 可检查锁定依赖的 Node.js 22.16.0 要求，并验证本地 HTTP 页面、WS 回显和关闭握手。使用 `EXPECTED_NODE_VERSION=22.16.0 npm run test:smoke` 会额外断言测试实际使用该版本，不把新版 Node 的通过结果当作兼容验证。
+
+### PCG 为什么仍使用 custom-server
+
+`esa-pcg-cli@0.2.1-beta.5` 默认生成的 `node-listener` 入口只处理 HTTP，不监听 WebSocket Upgrade。应用的 `postbuild` 在 PCG prepare/build 成功后，把 standalone 应用、静态资源、插件及 custom-server 运行依赖纳入 `.esa`，将 metadata 入口类型设置为该 CLI 支持的 `standalone-server`；再由平台照常执行 PCG package。最终 `.pcg/output/fc/start.mjs` 导入编译后的 custom-server，HTTP 和 WS 共用一个监听端口，不需要在平台另外填写 `server.ts` 入口。
+
+普通 `npm run build` 不执行 PCG staging，也不读取旧的 `.esa`。此自定义运行入口不使用 OpenNext 的运行期缓存桥接；不要用该压测示例验收 PCG 远程 ISR、标签失效或图片优化。它仍要求常驻 Node 进程及入口转发 WebSocket Upgrade，本地产物通过不等于 ESA 云端网关已验证。升级 PCG CLI 需重新验证 prepare 的 hooks、metadata 与生成入口契约。
+
+`PCG_CLI=/绝对路径/esa-pcg-cli/dist/bin/cli.js EXPECTED_NODE_VERSION=22.16.0 npm run test:pcg` 会在 `.validation` 中建立完整隔离副本，从应用子目录执行安装及 PCG prepare/build/package，并在移开源码后运行独立产物检查 HTTP、静态资源和标准 WS。未设置 `PCG_CLI` 时该测试明确跳过，不代表 PCG 通过；测试工具不加入应用依赖。
 
 ## 🤔 About
 
